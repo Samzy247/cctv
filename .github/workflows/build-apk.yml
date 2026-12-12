@@ -42,8 +42,10 @@ jobs:
 
       - name: Raise compileSdk for plugin modules (flutter_webrtc is built against an old SDK)
         run: |
-          SDK=$(grep -rhoE "compileSdk(Version)?[^0-9]{0,20}[0-9]+" "$FLUTTER_ROOT/packages/flutter_tools/gradle" 2>/dev/null | grep -oE "[0-9]+$" | sort -n | tail -1)
-          if [ -z "$SDK" ] || [ "$SDK" -lt 34 ] || [ "$SDK" -gt 45 ]; then SDK=36; fi
+          ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" 2>/dev/null || true
+          SDK=$(ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" 2>/dev/null | sed -nE 's/^android-([0-9]+).*/\1/p' | sort -n | tail -1)
+          if [ -z "$SDK" ] || [ "$SDK" -lt 34 ]; then SDK=36; fi
+          if [ "$SDK" -gt 37 ]; then SDK=37; fi
           echo "Using compileSdk $SDK for plugin modules"
           mkdir -p ~/.gradle/init.d
           cat > ~/.gradle/init.d/force-compile-sdk.gradle <<EOF
