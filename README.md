@@ -1,28 +1,30 @@
-# Phone CCTV - Phase 1 (live view)
+# Phone CCTV
 
 Old phone = camera, your phone = viewer. Video goes phone-to-phone over WebRTC;
-your shared hosting only handles accounts and the signaling handshake (HTTP polling).
+your shared hosting handles accounts, signaling (HTTP polling), motion events and snapshots.
 
-## 1. Backend (shared hosting)
-1. Import `backend/sql/schema.sql` into your MySQL database (phpMyAdmin).
-2. Copy into your CI3 project, keeping paths:
-   - `backend/application/controllers/Api.php`
-   - `backend/application/config/cctv.php`
-3. Make sure `application/config/database.php` points at the database, and that CSRF protection is off for this controller (CI3 default is off).
-4. Use HTTPS. Test: open `https://YOURDOMAIN/index.php/api/ice_config` -> should return `{"error":"Unauthorized"}`.
+## Backend (shared hosting, CI3 in /cctv)
+1. Fresh install: import `backend/sql/schema.sql`.
+   Upgrading from Phase 1: import `backend/sql/phase2_migration.sql` ONCE instead.
+2. Upload `backend/application/controllers/Api.php` to `cctv/application/controllers/`.
+3. Optional settings in `application/config/cctv.php` (defaults used if absent):
+   `$config['retention_days'] = 7;  $config['max_events_per_user'] = 300;  $config['ntfy_server'] = 'https://ntfy.sh';`
+4. The first snapshot creates `cctv/uploads/` (blocked from web access, served only through the API).
 
-## 2. Build the APK (GitHub Actions)
-1. Push this whole folder to a GitHub repo (branch `main`).
-2. Repo > Settings > Secrets and variables > Actions > New secret:
-   `API_BASE` = `https://YOURDOMAIN/index.php/api`
-3. Actions tab > "Build APK" > run. Download the `phone-cctv-apk` artifact, unzip, install the APK on both phones.
+## App (GitHub Actions builds the APK)
+Push to `main`, then download the `phone-cctv-apk` artifact from the Actions run.
+The API address default is in `app/lib/config.dart` (or set the `API_BASE` secret).
 
-## 3. Use it
-- Phone A (old phone, plugged in): log in > "Use this phone as camera". Keep the screen on.
-- Phone B: log in with the same account > tap the camera.
-- Idle camera checks in every 4s, so the first connection takes a few seconds.
+## Features
+- Live video + audio, two-way talk (Talk button on the viewer)
+- Camera phone: switch front/back, flashlight, orientation lock, quality, dim screen,
+  foreground service so it keeps running with the screen off
+- Motion detection (sensitivity + optional night schedule) -> snapshot saved + phone notification
+- Motion events list with photos (auto-deleted after the retention period)
+- Phone alerts use the free ntfy app: open "Phone alerts" in the app for your private topic
 
-## Known limits (Phase 1)
-- No foreground service yet: the camera phone must keep the app open with screen on (wakelock is enabled).
-- Strict mobile networks may need a TURN server: add one in `config/cctv.php`.
-- Android only for the camera role.
+## Known limits
+- Android only for the camera role. Strict mobile networks may need a TURN server (`config/cctv.php`).
+- Some phone brands (Tecno, Infinix, Xiaomi, etc.) kill background apps: set the app to
+  "unrestricted" battery use (camera screen > sensor icon > Allow background running).
+- No video clip recording and no battery-level reporting yet.

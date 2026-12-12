@@ -2,6 +2,7 @@ CREATE TABLE users (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   email VARCHAR(190) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
+  push_topic VARCHAR(64) NULL,
   created_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -34,4 +35,16 @@ CREATE TABLE signals (
   payload MEDIUMTEXT NULL,
   created_at DATETIME NOT NULL,
   KEY (to_device, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE events (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  device_id CHAR(36) NOT NULL,
+  type VARCHAR(20) NOT NULL DEFAULT 'motion',
+  snapshot_path VARCHAR(120) NULL,
+  created_at DATETIME NOT NULL,
+  KEY (user_id, id),
+  KEY (device_id, id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

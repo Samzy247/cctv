@@ -38,6 +38,32 @@ jobs:
             sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <uses-feature android:name="android.hardware.camera" android:required="false"/>\n    <application|' "$M"
           fi
 
+      - name: Add keep-alive foreground service (native Android code)
+        run: |
+          MAIN=$(find android/app/src/main -name 'MainActivity.kt' | head -1)
+          if [ -z "$MAIN" ]; then
+            echo "MainActivity.kt not found in generated project:"
+            find android/app/src/main -type f | head -40
+            exit 1
+          fi
+          DIR=$(dirname "$MAIN")
+          PKG=$(grep -m1 -oE '^package +[A-Za-z0-9_.]+' "$MAIN" | awk '{print $2}')
+          echo "Package: $PKG"
+          sed "s/__PKG__/$PKG/g" native/MainActivity.kt.tpl > "$MAIN"
+          sed "s/__PKG__/$PKG/g" native/KeepAliveService.kt.tpl > "$DIR/KeepAliveService.kt"
+          python3 - "android/app/src/main/AndroidManifest.xml" "$PKG" <<'PY'
+          import sys
+          path, pkg = sys.argv[1], sys.argv[2]
+          s = open(path).read()
+          perms = ["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_CAMERA", "FOREGROUND_SERVICE_MICROPHONE", "POST_NOTIFICATIONS"]
+          add = "".join('    <uses-permission android:name="android.permission.%s"/>\n' % p for p in perms if ('android.permission.%s"' % p) not in s)
+          s = s.replace("<application", add + "    <application", 1)
+          svc = '        <service android:name="%s.KeepAliveService" android:exported="false" android:foregroundServiceType="camera|microphone"/>\n' % pkg
+          s = s.replace("</application>", svc + "    </application>", 1)
+          open(path, "w").write(s)
+          PY
+          grep -n "KeepAliveService\|FOREGROUND" android/app/src/main/AndroidManifest.xml
+
       - run: flutter pub get
 
       - name: Raise compileSdk for the app and all plugin modules

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -32,6 +33,10 @@ class Api {
     await p.setString('token', t);
   }
 
+  static Map<String, String> get authHeaders => {'X-Token': token ?? ''};
+
+  static String snapshotUrl(int id) => '$apiBase/snapshot_get?id=$id';
+
   static Future<Map<String, dynamic>> _call(String method, String path,
       {Map<String, dynamic>? body, Map<String, String>? query}) async {
     var uri = Uri.parse('$apiBase/$path');
@@ -41,8 +46,10 @@ class Api {
       if (token != null) 'X-Token': token!,
     };
     final res = method == 'POST'
-        ? await http.post(uri, headers: headers, body: jsonEncode(body ?? {}))
-        : await http.get(uri, headers: headers);
+        ? await http
+            .post(uri, headers: headers, body: jsonEncode(body ?? {}))
+            .timeout(const Duration(seconds: 25))
+        : await http.get(uri, headers: headers).timeout(const Duration(seconds: 25));
     Map<String, dynamic> data;
     try {
       data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -98,4 +105,24 @@ class Api {
     final r = await _call('GET', 'signal_poll', query: {'device_id': deviceId!});
     return List<Map<String, dynamic>>.from(r['signals'] as List);
   }
+
+  // ---- Phase 2 ----
+  static Future<void> createEvent(String type, Uint8List? jpeg) async {
+    await _call('POST', 'event_create', body: {
+      'device_id': deviceId,
+      'type': type,
+      if (jpeg != null) 'snapshot': base64Encode(jpeg),
+    });
+  }
+
+  static Future<List<Map<String, dynamic>>> events() async {
+    final r = await _call('GET', 'events_list');
+    return List<Map<String, dynamic>>.from(r['events'] as List);
+  }
+
+  static Future<void> deleteEvent(int id) async {
+    await _call('POST', 'event_delete', body: {'id': id});
+  }
+
+  static Future<Map<String, dynamic>> pushInfo() => _call('GET', 'push_info');
 }
