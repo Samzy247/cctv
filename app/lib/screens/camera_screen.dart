@@ -74,7 +74,7 @@ class _CameraScreenState extends State<CameraScreen> {
       await _loadPrefs();
       await _local.initialize();
       await WakelockPlus.enable();
-      await KeepAlive.start('Camera is running');
+      await BackgroundService.start('Camera is running');
 
       final qi = widget.quality < 0 ? 0 : (widget.quality > 2 ? 2 : widget.quality);
       final w = [640, 1280, 1920][qi];
@@ -362,7 +362,7 @@ class _CameraScreenState extends State<CameraScreen> {
                     leading: const Icon(Icons.battery_saver),
                     title: const Text('Allow background running'),
                     subtitle: const Text('Opens battery settings. Set this app to unrestricted / not optimised.'),
-                    onTap: KeepAlive.batterySettings,
+                    onTap: BackgroundService.batterySettings,
                   ),
                 ],
               ),
@@ -387,7 +387,7 @@ class _CameraScreenState extends State<CameraScreen> {
     _stream?.dispose();
     _local.dispose();
     WakelockPlus.disable();
-    KeepAlive.stop();
+    BackgroundService.stop();
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     super.dispose();
   }

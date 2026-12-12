@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
 /// Talks to the native KeepAliveService (foreground service) added at build time.
-class KeepAlive {
+class BackgroundService {
   static const _ch = MethodChannel('cctv/keepalive');
 
   static Future<void> start(String text) async {
