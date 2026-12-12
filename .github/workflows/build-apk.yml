@@ -40,7 +40,7 @@ jobs:
 
       - run: flutter pub get
 
-      - name: Raise compileSdk for plugin modules (flutter_webrtc is built against an old SDK)
+      - name: Raise compileSdk for the app and all plugin modules
         run: |
           ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" 2>/dev/null || true
           SDK=$(ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" 2>/dev/null | sed -nE 's/^android-([0-9]+).*/\1/p' | sort -n | tail -1)
@@ -52,7 +52,7 @@ jobs:
           allprojects {
             afterEvaluate { p ->
               def a = p.extensions.findByName('android')
-              if (a != null && p.plugins.hasPlugin('com.android.library')) {
+              if (a != null && (p.plugins.hasPlugin('com.android.library') || p.plugins.hasPlugin('com.android.application'))) {
                 try { a.compileSdk = $SDK } catch (Throwable t) { a.compileSdkVersion($SDK) }
               }
             }
