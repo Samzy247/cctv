@@ -40,6 +40,23 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Raise compileSdk for plugin modules (flutter_webrtc is built against an old SDK)
+        run: |
+          SDK=$(grep -rhoE "compileSdk(Version)?[^0-9]{0,20}[0-9]+" "$FLUTTER_ROOT/packages/flutter_tools/gradle" 2>/dev/null | grep -oE "[0-9]+$" | sort -n | tail -1)
+          if [ -z "$SDK" ] || [ "$SDK" -lt 34 ] || [ "$SDK" -gt 45 ]; then SDK=36; fi
+          echo "Using compileSdk $SDK for plugin modules"
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/force-compile-sdk.gradle <<EOF
+          allprojects {
+            afterEvaluate { p ->
+              def a = p.extensions.findByName('android')
+              if (a != null && p.plugins.hasPlugin('com.android.library')) {
+                try { a.compileSdk = $SDK } catch (Throwable t) { a.compileSdkVersion($SDK) }
+              }
+            }
+          }
+          EOF
+
       - name: Build release APK
         run: flutter build apk --release --dart-define=API_BASE=${{ secrets.API_BASE }}
 
